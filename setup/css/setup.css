@@ -1,0 +1,23 @@
+/* Setting Up page: additions to style.css */
+.card .lead { margin: 6px 0 4px; font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.mq { margin: 12px 0 4px; padding: 10px 12px 10px 13px; border-left: 3px solid var(--blue); background: color-mix(in srgb, var(--blue) 6%, transparent); border-radius: 0 10px 10px 0; font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.mq-h { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.mq-h svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mq ul { margin: 4px 0 6px; padding-left: 20px; }
+.mq li { margin: 2px 0; }
+.mq pre, .mq code.blk { display: block; white-space: pre-wrap; font: 500 12.5px/1.5 'JetBrains Mono', ui-monospace, monospace; background: color-mix(in srgb, var(--ink) 5%, transparent); padding: 6px 8px; border-radius: 6px; margin: 4px 0; }
+.lcdq { display: inline-block; font: 600 12.5px/1.45 'JetBrains Mono', ui-monospace, monospace; background: #1d4ed8; color: #f8fafc; padding: 5px 9px; border-radius: 4px; white-space: pre; letter-spacing: .02em; }
+.notin-box { margin: 12px 0 4px; padding: 9px 12px 8px; border: 1px dashed color-mix(in srgb, var(--warn) 55%, transparent); border-radius: 10px; font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
+.notin-box ul { margin: 6px 0 2px; padding-left: 18px; }
+.notin-box li { margin: 3px 0; }
+.notin { display: inline-block; margin: 2px 0 2px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--warn); background: var(--warn-soft); padding: 3px 9px; border-radius: 999px; }
+.fig { margin: 12px 0 4px; }
+.fig img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: zoom-in; }
+.fig figcaption { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.45; }
+#lightbox { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: rgba(8, 12, 20, .86); cursor: zoom-out; }
+#lightbox[hidden] { display: none; }
+#lightbox img { max-width: min(1200px, 100%); max-height: calc(100% - 60px); border-radius: 8px; background: #fff; }
+#lightbox p { margin: 0; color: #e2e8f0; font-size: 13px; text-align: center; max-width: 900px; }
+.nav2 button:disabled { opacity: .45; cursor: default; }
+.about ul { padding-left: 18px; line-height: 1.6; font-size: 14px; color: var(--ink2); }
+.about .small { color: var(--muted); }

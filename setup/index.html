@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenEvo · Setting Up</title>
+<meta name="description" content="Setting up a newly built OpenEVO Type D Mk4 with the V1.1 release: software, pump and OD calibration, vial preparation, sterilization and the first run, in 3D, quoting the official documentation.">
+<meta property="og:title" content="OpenEvo · Setting Up">
+<meta property="og:description" content="Setting up a newly built OpenEVO Type D Mk4, step by step in 3D, from the official documentation.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/setup.css">
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="view" aria-label="3D view of the OpenEvo turbidostat being set up"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+
+  <header class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 40 40"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>
+        <rect x="2" y="2" width="36" height="36" rx="10" fill="url(#lg)"/>
+        <path d="M15 9h10M17 9v8.5L11.5 28a3 3 0 0 0 2.6 4.5h11.8a3 3 0 0 0 2.6-4.5L23 17.5V9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M13.6 25.5h12.8l1.9 3.3a1.6 1.6 0 0 1-1.4 2.4H13.1a1.6 1.6 0 0 1-1.4-2.4z" fill="#fff" opacity=".9"/></svg>
+    </div>
+    <div>
+      <h1>OpenEvo <span>Setting Up</span></h1>
+      <p>OpenEVO Type D Mk4 · V1.1 release</p>
+    </div>
+  </header>
+
+  <div class="toolbar" role="toolbar" aria-label="View options">
+    <button data-tool="labels" class="on" title="Part labels (L)"><svg viewBox="0 0 24 24"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9-9-9z"/><circle cx="8" cy="8" r="1.6"/></svg><span>Labels</span></button>
+    <button data-tool="xray" title="X-ray printed parts (X)"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>X-ray</span></button>
+    <button data-tool="wires" class="on" title="Show wiring (W)"><svg viewBox="0 0 24 24"><path d="M4 7c4 0 4 10 8 10s4-10 8-10"/><path d="M4 17c4 0 4-10 8-10s4 10 8 10" opacity=".55"/></svg><span>Wires</span></button>
+    <button data-tool="hands" class="on" title="Show the hands (H)"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.8-2.4l-2.3-3.1a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg><span>Hands</span></button>
+    <button data-tool="rotate" title="Auto-rotate"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg><span>Orbit</span></button>
+    <button data-tool="camera" title="Re-centre camera (R)"><svg viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h4M15 3h4a2 2 0 0 1 2 2v4M21 15v4a2 2 0 0 1-2 2h-4M9 21H5a2 2 0 0 1-2-2v-4"/><circle cx="12" cy="12" r="3"/></svg><span>Focus</span></button>
+    <button data-tool="theme" title="Light / dark"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Theme</span></button>
+    <button data-tool="fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Full</span></button>
+  </div>
+
+  <aside id="panel" aria-label="Setup guide">
+    <button class="sheet-handle" aria-label="Expand or collapse the guide"><span></span></button>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="steps" class="active">Setting Up</button>
+      <button role="tab" data-tab="about">About</button>
+    </nav>
+    <section class="tab active" data-tab="steps">
+      <article id="stepCard" class="card"></article>
+      <div class="list-head">Contents</div>
+      <ol id="stepList" class="step-list"></ol>
+    </section>
+    <section class="tab" data-tab="about">
+      <div class="about">
+        <h2>Setting up a new OpenEvo</h2>
+        <p>This page starts from a machine that is fully built (the last step of the <a href="../">3D Assembly Manual</a>) and walks through what the V1.1 release documents and the Assembly Manual’s “Function Testing and Initializing” chapter say to do before the first experiment: installing the software, uploading the firmware, connecting, calibrating, building and sterilizing the reactor vial, inoculating it and starting the run.</p>
+        <h3>How to read it</h3>
+        <ul>
+          <li><b>Blue-edged boxes</b> quote the official documents word for word, with the document and page or step named on top.</li>
+          <li><b>Amber boxes</b> that begin “The documents disagree.” mark places where the documents disagree with each other or with the software; where the guide has to pick one version to show, the box says which and why. Amber boxes without that heading are safety warnings.</li>
+          <li><b>“Not in the documentation”</b> lists every action the animation has to show that no document describes (for example which hand holds what, or where a tool is placed). Treat these as one possible way, not as instructions.</li>
+          <li>The laptop screen shows screenshots cropped from the <i>OpenEVO Interface Manual</i>. LCD text uses the firmware’s own strings; where the running-experiment and paused screens need numbers, they show the example values printed in the Interface Manual’s LCD mirror (pp. 17 and 19).</li>
+        </ul>
+        <h3>Which documents</h3>
+        <p>The current software is the <b>V1.1 release</b> (README, <i>OpenEVO Interface Manual</i>, <i>OpenEvo_TEST_CHECKLIST.html</i>, firmware <i>2026-06-04_OpenEvo_Firmware_V1.ino</i>, interface <i>2026-06-17_OpenEvo_Interface_V1.1.py</i>). The physical setup steps (tubing, the vial assembly, autoclaving, bleaching the thermometer needle, inoculating) come from the <i>OpenEVO Type D Mk4 Assembly Manual</i>, “Function Testing and Initializing”.</p>
+        <p><b>Important:</b> the Assembly Manual’s Function Testing chapter says “Stand-alone version shown”. Its LCD menu steps (PRIME PUMPS, HEATER TEST, INCUBATE, hold SELECT to exit, editing pump and LED values in the code) belong to the older stand-alone firmware. The V1 firmware in the V1.1 release (<i>2026-06-04_OpenEvo_Firmware_V1.ino</i>) has no LCD menu: its idle screen is “Welcome to OpenEvo / Press any button / to start”, and pumps, calibration and runs are controlled from the laptop interface. Those manual steps are therefore listed in their own chapter, quoted but not animated as part of the V1.1 setup.</p>
+        <p>A third official document, the <i>Standalone OpenEVO User Manual</i> (GitHub folder “Standalone OpenEvo V1”, and Zenodo), is written for the stand-alone firmware: “This user manual is for the Standalone (no-PC) version.” It is the only document that bleaches the pump tubing and connects the media, waste and wash bottles. Its steps are quoted in the last chapter and cited where they differ, but they are not animated: its pump-button steps do not exist in the V1 firmware, and its line map puts the waste on a pump that V1.1 uses for media.</p>
+        <h3>Limits</h3>
+        <p>This is a teaching aid built from documents, not a validated protocol. Nothing here has been checked on a real machine. Where the documents are silent, the page says so instead of filling the gap. The biggest gap is how the media bottles and waste are connected to the pumps and the vial under the V1.1 software: no V1.1 document shows it. The only official routing, in the <i>Standalone OpenEVO User Manual</i> (p. 22), is written for the stand-alone firmware and puts the waste on the second pump from the left (“WST”), which the V1.1 software calls Pump 2 - Positive; V1.1 empties the vial with pump 4 (see the last step). No document gives a working way to end a run (see “Monitoring, pausing and stopping”), and the Assembly Manual’s pump names in Function Testing step 3 disagree with the V1.1 software’s numbering (see the tubing step). This guide’s own advice, not the documents’: check each pump with Manual Pump before connecting media or waste. Follow your institution’s biosafety rules, and check every number against the source before you rely on it.</p>
+        <h3>Sources</h3>
+        <ul class="links">
+          <li><a href="https://github.com/Binomica-Labs/OpenEVO" target="_blank" rel="noopener">GitHub · Binomica-Labs/OpenEVO</a> (V1.1 release zip with the firmware, interface, Interface Manual and test checklist; the stand-alone firmware and the Standalone OpenEVO User Manual in “Standalone OpenEvo V1”)</li>
+          <li><a href="https://doi.org/10.5281/zenodo.20694532" target="_blank" rel="noopener">Zenodo archive</a> (Assembly Manual, Standalone OpenEVO User Manual, V1.1 release zip)</li>
+          <li><a href="../">OpenEvo 3D Assembly Manual</a> · <a href="../pumps.html">Replacing the Pumps</a></li>
+        </ul>
+        <p class="small">Screenshots and photos are cropped from the OpenEVO Assembly Manual and Interface Manual, © Binomica Labs, published under the MIT License. They are shown unaltered except for cropping.</p>
+        <h3>Keyboard</h3>
+        <table class="keys">
+          <tr><td><kbd>Space</kbd></td><td>Play / pause</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next step</td></tr>
+          <tr><td><kbd>L</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>H</kbd></td><td>Labels · X-ray · Wires · Hands</td></tr>
+          <tr><td><kbd>R</kbd> <kbd>F</kbd></td><td>Re-centre camera · Fullscreen</td></tr>
+        </table>
+      </div>
+    </section>
+  </aside>
+
+  <footer id="transport">
+    <div class="tp-buttons">
+      <button id="btnPrev" title="Previous step (←)" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
+      <button id="btnPlay" class="play" title="Play / pause (Space)" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg></button>
+      <button id="btnNext" title="Next step (→)" aria-label="Next step"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+    </div>
+    <div class="tp-main">
+      <div class="tp-meta"><span id="tpChapter" class="chip"></span><span id="tpTitle"></span><span id="tpTime" class="mono"></span></div>
+      <div id="timeline" class="timeline" role="slider" aria-label="Timeline" tabindex="0">
+        <div class="tl-track" id="tlTrack"></div>
+        <div class="tl-fill" id="tlFill"></div>
+        <div class="tl-head" id="tlHead"></div>
+        <div class="tl-hover" id="tlHover"></div>
+      </div>
+    </div>
+    <div class="tp-speed" role="group" aria-label="Playback speed">
+      <button data-speed="0.5">½×</button><button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
+    </div>
+  </footer>
+
+  <div id="tooltip" role="tooltip"></div>
+  <div id="lightbox" hidden><img alt=""><p></p></div>
+  <div id="loader">
+    <div class="ld-box">
+      <div class="logo big"><svg viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="10" fill="#0d9488"/><path d="M15 9h10M17 9v8.5L11.5 28a3 3 0 0 0 2.6 4.5h11.8a3 3 0 0 0 2.6-4.5L23 17.5V9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h2>OpenEvo</h2>
+      <p id="ldText">Loading the STL files…</p>
+      <div class="ld-bar"><div id="ldFill"></div></div>
+    </div>
+  </div>
+  <noscript><p class="noscript">This interactive model needs JavaScript and WebGL.</p></noscript>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
