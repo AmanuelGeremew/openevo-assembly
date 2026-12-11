@@ -62,7 +62,7 @@ export const VIEWS = {
   bottles: [[160, 470, 420], [-190, 30, 30]],
   pumpFront: [[190, 250, 30], [-5, 30, -72]],
   blockers: [[700, 470, -40], [300, 60, -300]],
-  calib: [[-360, 250, 170], [-95, 50, -50]],
+  calib: [[-430, 330, 240], [-100, 108, -40]],
   testBench: [[380, 260, 330], [140, 40, 60]],
   testWide: [[260, 360, 460], [10, 40, -10]],
   vialBench: [[360, 260, 260], [170, 90, 30]],
@@ -94,7 +94,7 @@ const PUMP_ROW = i => ({ bench: [182 + i * 28, 118] });
 const PUMPS = ['pump0', 'pump1', 'pump2', 'pump3'];
 const ALL_STANDOFFS = ['so53_*', 'sc53_*'];
 
-export function makeSteps({ bedPoses, purchased = [], wireBox = () => 'kitWire1', prepIds = [], crimped = [] }) {
+export function makeSteps({ bedPoses, purchased = [], wireBox = () => 'kitWire1', prepIds = [], crimped = [], calPose }) {
   const flat = act => act.flatMap(a => Array.isArray(a[0]) ? a : [a]);
   const hw = (n, cam, act = [], extra = {}) => ({ id: 'h' + n, ch: 'hw', n, title: `Step ${n}`, text: MANUAL.hardware[n], cam, do: flat(act), ...extra });
   const ts = (n, cam, act = [], extra = {}) => ({ id: 't' + n, ch: 'test', n, title: `Step ${n}`, text: MANUAL.testing[n], cam, do: flat(act), ...extra });
@@ -178,7 +178,7 @@ export function makeSteps({ bedPoses, purchased = [], wireBox = () => 'kitWire1'
     hw(66, 'mobo', [['in', 'usbTape', { src: 'kitTape' }], ['in', 'shield', { from: [0, 60, 0] }]]),
     hw(67, 'mobo', [prep(['shP', 'shN'])]),
     hw(68, 'mobo', [prep(['drvP', 'drvN'])]),
-    hw(69, 'pumps', []),
+    hw(69, 'pumps', [], { note: 'This model follows the step’s photos: each pump’s two wires in that pump’s own pair of screw terminals, and the GND hole empty. As the text says, the unmarked lead goes in the outer hole and the marked lead in the inner hole.' }),
     hw(70, 'moboLeft', []),
     hw(71, 'moboLeft', []),
     hw(72, 'moboLeft', []),
@@ -233,11 +233,12 @@ export function makeSteps({ bedPoses, purchased = [], wireBox = () => 'kitWire1'
     ts(1, 'pumpFront', [['glow', 'kitTubing'], ['in', 'pumpTube*', { src: 'kitTubing', stag: 0.2 }], ['glow', 'kitLuerM'], ['in', 'pumpLuer*', { src: 'kitLuerM', stag: 0.15 }]]),
     ts(2, 'lcd', [['move', 'kitPSU', { bench: [240, -232] }, { arc: 60 }], ['stage', 'kitPSU', { name: 'raw', on: false }], ['in', 'psuCable', { src: 'kitPSU' }]], { fx: { lcd: 'menuPrime' } }),
     ts(3, 'pumpFront', [], { fx: { lcd: 'prime', pumps: 'jog' }, minDur: 10 }),
-    ts(4, 'calib', [['glow', ['kitTubing', 'kitLuerF', 'kitLuerM']], ['in', 'calBeaker', { from: [0, 40, 0] }], ['in', ['calTubeIn', 'calTubeOut'], { src: 'kitTubing', stag: 0.4 }], ['in', ['calLuerF0', 'calLuerF1'], { src: 'kitLuerF', stag: 0.3 }], ['in', 'calLuerM', { src: 'kitLuerM' }], ['in', 'calNeedle']], { fx: { lcd: 'prime' } }),
-    ts(5, 'calib', [['in', 'calConical'], ['stage', 'calConical', { name: 'liquid', delay: 4 }]], { fx: { lcd: 'prime', pumps: 'cal' }, minDur: 9 }),
-    ts(6, 'calib', [], { fx: { lcd: 'prime', pumps: 'cal' }, minDur: 7 }),
+    ts(4, 'calib', [['glow', ['kitTubing', 'kitLuerF', 'kitLuerM']], ['in', 'calBeaker', { via: [{ shift: [-110, 10, -340] }, { shift: [0, 40, 0] }] }], ['in', ['calTubeIn', 'calTubeOut'], { src: 'kitTubing', stag: 0.4, via: [{ shift: [0, 110, 0] }] }], ['in', ['calLuerF0', 'calLuerF1'], { src: 'kitLuerF', stag: 0.3, via: [{ shift: [0, 40, 0] }] }], ['in', 'calLuerM', { src: 'kitLuerM', to: calPose('prime', 'calLuerM') }], ['in', 'calNeedle', { to: calPose('prime', 'calNeedle') }]], { fx: { lcd: 'prime' } }),
+    // primed over the beaker (DOWN pressed until water comes out of the needle), then held in the 15mL conical tube for 10 dispensations
+    ts(5, 'calib', [['in', 'calConical', { via: [{ shift: [-140, 10, -370] }, { shift: [-90, 10, 60] }] }], ['wait', 7.2], ['move', ['calLuerM', 'calNeedle'], id => calPose('hover', id), { arc: 0, dur: 1.4, stag: 0 }], ['move', ['calLuerM', 'calNeedle'], 'final', { arc: 0, dur: 1.0, stag: 0 }], ['stage', 'calConical', { name: 'liquid' }], ['wait', 13.4]], { fx: { lcd: 'prime', pumps: 'cal' } }),
+    ts(6, 'calib', [], { fx: { lcd: 'prime', pumps: 'rev' }, minDur: 7 }),
     ts(7, 'calib', [], { fx: { lcd: 'prime' } }),
-    ts(8, 'testWide', [['out', ['calTubeIn', 'calTubeOut'], { stag: 0.1 }], ['back', ['calBeaker', 'calConical'], { stag: 0.2 }], ['in', ['tube50', 'iceBeaker'], { from: [0, 40, 0], stag: 0.3 }], ['in', 'vial', { to: BENCH.vial }], ['in', 'stirBar', { to: { bench: [205, 30] } }]], { fx: { lcd: 'menuHeater' } }),
+    ts(8, 'testWide', [['out', ['calTubeIn', 'calTubeOut'], { stag: 0.1 }], ['back', 'calConical', { via: [{ shift: [-90, 10, 60] }, { shift: [-140, 10, -370] }] }], ['back', 'calBeaker', { via: [{ shift: [-110, 10, -340] }], delay: 0.2 }], ['in', ['tube50', 'iceBeaker'], { from: [0, 40, 0], stag: 0.3 }], ['in', 'vial', { to: BENCH.vial }], ['in', 'stirBar', { to: { bench: [205, 30] } }]], { fx: { lcd: 'menuHeater' } }),
     ts(9, 'testWide', [['stage', 'tube50', { name: 'water' }], ['move', 'stirBar', 'final', { arc: 40 }], ['show', 'media', { delay: 0.6 }], ['stage', 'tube50', { name: 'water', on: false }], ['move', 'cap', 'final', { arc: 50 }], ['move', 'vial', 'final', { via: [{ off: [0, 150, 0] }], arc: 0, dur: 2.4 }], ['move', 'thermoNeedle', { bench: [-125, -45], y: 64 }, { arc: 60 }]], { fx: { lcd: 'heater', stir: 1, media: 'water' }, minDur: 10, cam2: 'run' }),
     ts(10, 'tower', [['move', 'modQ', { off: [0, 22, 0] }, { arc: 0, dur: 1.2 }], ['wait', 1.5], ['move', 'modQ', 'final', { arc: 0, dur: 1.2 }]], { fx: { lcd: 'heater', stir: 1, media: 'water', ghost: 0.7 } }),
     ts(11, 'lcd', [['back', 'tube50'], ['move', 'sdCard', { off: [16, 0, 0] }, { arc: 0, dur: 0.8 }], ['wait', 1], ['move', 'sdCard', 'final', { arc: 0, dur: 0.8 }]], { fx: { lcd: 'menuIncubate', media: 'water' } }),

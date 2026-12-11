@@ -57,6 +57,7 @@
     <button class="sheet-handle" aria-label="Expand or collapse the guide"><span></span></button>
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="steps" class="active">Assembly Manual</button>
+      <button role="tab" data-tab="practice">Practice</button>
       <button role="tab" data-tab="parts">Material Sheet</button>
       <button role="tab" data-tab="wiring">Wire List</button>
       <button role="tab" data-tab="about">About</button>
@@ -65,6 +66,9 @@
       <article id="stepCard" class="card"></article>
       <div class="list-head">Contents</div>
       <ol id="stepList" class="step-list"></ol>
+    </section>
+    <section class="tab" data-tab="practice">
+      <div id="bpRoot" class="bp-root"><p class="muted small">Loading Practice…</p></div>
     </section>
     <section class="tab" data-tab="parts">
       <div id="partInfo"></div>
@@ -93,6 +97,7 @@
         <p><b>Authors:</b> Zane Chan, Pin-Che Huang, Phillip Kyriakakis · <b>License:</b> MIT</p>
         <h3>About this model</h3>
         <p>The steps and their text are the <i>OpenEVO Type D Mk4 Assembly Manual</i>. The printed parts are the repository's STL files. Part names come from the manual and the Bill of Materials, wire colours, lengths and ends from the Wiring Checklist, and LCD screens from the firmware (<i>easyEVOTypeD.ino</i>).</p>
+        <p>In two places the model follows the manual’s photos rather than its text. In Hardware Mounting step 69 the text calls the inner terminals “the shared ground”, but the step’s photos show each pump’s two wires in that pump’s own pair of Motor Shield terminals, with the GND hole between the pairs empty (the close-up on p. 41 shows the M3 and M4 side); the model wires M1 and M2 the same way. As the text says, the unmarked lead goes in the outer hole of each pair and the marked lead in the inner hole. The stand-alone firmware runs every pump both ways, which needs each pump across its own pair. The 60mm tube segments of Function Testing step 1 rise up from the nozzles as in its photo; M2’s step a few millimetres sideways, clear of the wires in front of them.</p>
         <h3>Sources</h3>
         <ul class="links">
           <li><a href="https://github.com/Binomica-Labs/OpenEVO" target="_blank" rel="noopener">GitHub · Binomica-Labs/OpenEVO</a></li>

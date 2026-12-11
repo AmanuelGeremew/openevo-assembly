@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createScene } from './scene.js';
 import { buildAssembly, STL, TX, TZ, C_TOP } from './assembly.js';
 import { buildWires } from './wires.js';
-import { buildLabware, buildWireProps } from './labware.js';
+import { buildLabware, buildWireProps, setCalShape } from './labware.js';
 import { buildBaseMaterials, kitPlan, kitGroups } from './kit.js';
 import { makeSteps, CHAPTERS, VIEWS, FRAMES } from './steps.js';
 import { compileTimeline, applyTimeline, cameraAt } from './timeline.js';
@@ -71,9 +71,38 @@ const kitG = kitGroups(parts);
 const wireColor = Object.fromEntries(wires.map(w => ['prep:' + w.userData.spec.id, w.userData.spec.color]));
 const BOX1 = ['black', 'red', 'orange', 'yellow', 'green', 'blue'];
 const crimped = kitG.wires.filter(id => /female|male/.test(wires.find(w => 'prep:' + w.userData.spec.id === id)?.userData.spec.ends || ''));
-const STEPS = makeSteps({ bedPoses: bedM, purchased: [...kitG.electronics, ...kitG.hardware, ...kitG.materials], wireBox: id => BOX1.includes(wireColor[id]) ? 'kitWire1' : 'kitWire2', prepIds: kitG.wires, crimped });
+const STEPS = makeSteps({ bedPoses: bedM, purchased: [...kitG.electronics, ...kitG.hardware, ...kitG.materials], wireBox: id => BOX1.includes(wireColor[id]) ? 'kitWire1' : 'kitWire2', prepIds: kitG.wires, crimped, calPose: (shape, id) => ({ on: 'calTubeOut', M: parts.calTubeOut.obj.userData.rig.ends[shape][id].clone() }) });
 const tl = compileTimeline({ steps: STEPS, parts, wires, views: VIEWS, frames: FRAMES, kit });
 const stepIndex = id => tl.steps.findIndex(s => s.id === id);
+// Function Testing 5: the needle tube's shape follows the needle (over the beaker -> over the conical tube -> into it); the pump
+// runs in 1-second DOWN presses while priming, then dispenses 10 times once the needle is in the tube
+const CAL = (() => {
+  const rig = parts.calTubeOut.obj.userData.rig, s5 = tl.steps[stepIndex('t5')];
+  const inT5 = g => g.t0 >= s5.t0 && g.t0 < s5.t0 + s5.dur;
+  const moves = tl.parts.calNeedle.segs.filter(g => g.kind === 'move' && inT5(g)).sort((a, b) => a.t0 - b.t0), con = tl.parts.calConical.segs.find(inT5);
+  if (moves.length < 2 || !con) return null;   // (the step's actions changed: no morph and no pumping rather than a broken page)
+  const [hover, fin] = moves;
+  return { rig, hover, fin, primeAt: con.t1 + 0.3, primeEnd: hover.t0 - 0.15, dispAt: fin.t1 + 0.4, key: '' };
+})();
+const CAL_PRESS = 1.0, CAL_GAP = 0.35, CAL_DISP = 1.3;
+function updateCal() {
+  if (!CAL) return;
+  const e = u => u * u * (3 - 2 * u), ramp = g => e(clamp((t - g.t0) / (g.t1 - g.t0), 0, 1));
+  const a1 = ramp(CAL.hover), a2 = ramp(CAL.fin), C = CAL.rig.curves;
+  const [A, B, u] = a2 > 0 ? [C.hover, C.final, a2] : [C.prime, C.hover, a1];
+  const key = (a2 > 0 ? 'h' : 'p') + Math.round(u * 40);
+  if (key === CAL.key) return; CAL.key = key;
+  setCalShape(parts.calTubeOut.obj, A.map((q, i) => q.clone().lerp(B[i], u)));
+}
+// which part of a calibration press the pump is in: { run, level } (level: mL dispensed into the conical tube / 10)
+function calPump(k) {
+  const s = tl.steps[k];
+  if (s.id === 't6') return { run: (t - s.t0) > 0.8, level: 1, rev: true };
+  if (s.id !== 't5' || !CAL) return { run: false, level: k > stepIndex('t5') ? 1 : 0 };
+  if (t >= CAL.primeAt && t < CAL.primeEnd) { const per = CAL_PRESS + CAL_GAP, u = (t - CAL.primeAt) % per; return { run: u < CAL_PRESS && t - u + CAL_PRESS <= CAL.primeEnd, level: 0 }; }
+  if (t >= CAL.dispAt) { const d = t - CAL.dispAt, n = Math.floor(d / CAL_DISP), u = d - n * CAL_DISP; if (n >= 10) return { run: false, level: 1 }; return { run: u < CAL_PRESS, level: (n + Math.min(1, u / CAL_PRESS)) / 10 }; }
+  return { run: false, level: 0 };
+}
 const growthCurve = simulateIncubation();
 
 // ------------------------------------------------------------------ highlight (emissive glow)
@@ -106,6 +135,7 @@ function applyGhost(target, dt) {
 let t = 0, playing = false, speed = 1, stopAt = null, lastStep = -1, userCam = false, orbitAng = 0;
 let tools = { labels: true, xray: false, wires: true, rotate: false };
 let camTween = null, pinned = null;
+let BP = null;   // the Practice tab (js/practice.js, loaded at the end); while it is null or off everything below is Watch as before
 S.controls.addEventListener('start', () => { userCam = true; camTween = null; });
 
 // ------------------------------------------------------------------ names, all in the manual's / checklist's words
@@ -182,7 +212,7 @@ function renderCard(k) {
   stepCard.innerHTML = `
     <div class="meta"><span class="chip" style="--c:${c.color}">${esc(c.name)}</span><span class="stepno">${k} / ${tl.steps.length - 1}</span></div>
     <h2>${esc(head)}</h2>
-    <div class="body manual-text">${manualHTML(s.text)}</div>
+    <div class="body manual-text">${manualHTML(s.text)}</div>${s.note ? `<p class="muted small">${esc(s.note)}</p>` : ''}
     ${link}
     ${chips.length ? `<div class="sub">Parts in this step</div><div class="pchips">${chips.join('')}</div>` : ''}
     ${ws.length ? `<div class="sub">Wires (${ws.length})</div>${wl}` : ''}
@@ -326,10 +356,12 @@ let downAt = null, hoverT = 0;
 canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  if (BP?.click(e)) return;   // Practice: the click answers its prompt
   const id = pick(e); if (id) { showInfo(id, e.clientX, e.clientY); if (!id.startsWith('wire:')) flash(id); } else { pop.style.display = 'none'; pinned = null; }
 });
 canvas.addEventListener('pointermove', e => {
   if (e.buttons || performance.now() - hoverT < 60) return; hoverT = performance.now();
+  if (BP?.hover(e)) return;   // Practice: its own tooltip
   const id = pick(e); canvas.style.cursor = id ? 'pointer' : '';
   if (id) {
     const label = id.startsWith('wire:') ? (() => { const sp = wires.find(w => w.userData.partId === id).userData.spec; return `${esc(wireTitle(sp))}<small>${esc(wireEnds(sp))}</small>`; })() : `${esc(partLabel(id))}<small>click for details</small>`;
@@ -408,6 +440,11 @@ const probeMode = k => { for (let i = k; i >= 0; i--) if (tl.steps[i].fx?.probe)
 const _m4 = new THREE.Matrix4(), _inv = new THREE.Matrix4();
 const restNeedle = new THREE.Matrix4().compose(new THREE.Vector3(-120, 6, 40), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), new THREE.Vector3(1, 1, 1));
 let lastProbeKey = '';
+// the thermistor cable is laid clear of the braided pump wires (they are in place before step 87 adds the cable)
+const pumpWires = wires.filter(w => /^pump\d[PN]$/.test(w.userData.spec.id));
+// ...and of the pumps' 60mm tube segments with their luer adapters (where they stand from Function Testing step 1)
+const segAvoid = [];
+for (let i = 0; i < 4; i++) for (const sd of ['in', 'out']) { const ud = parts[`pumpTube${i}${sd}`].obj.userData; segAvoid.push({ curve: ud.curve, r: 3.175 }, { curve: new THREE.LineCurve3(ud.top, ud.top.clone().add(new THREE.Vector3(0, 26, 0))), r: 3.6 }); }
 function updateProbe(k, ev, intro) {
   const mode = intro ? 'needle' : probeMode(k);
   const nW = mode === 'needle' ? (ev.worldOf('needleHdr') || parts.needleHdr.obj.matrix) : restNeedle;
@@ -415,7 +452,7 @@ function updateProbe(k, ev, intro) {
   const key = nW.elements.map(v => v.toFixed(2)).join() + rW.elements.map(v => v.toFixed(2)).join();
   if (key === lastProbeKey) return; lastProbeKey = key;
   _inv.copy(rW).invert();
-  wires.retargetProbe(nW, _inv);
+  wires.retargetProbe(nW, _inv, [...pumpWires.map(w => w.userData.curve), ...segAvoid]);
 }
 function effects(k, local, dt, ev) {
   const s = tl.steps[k], fx = s.fx || {};
@@ -452,18 +489,20 @@ function effects(k, local, dt, ev) {
   beamMat.opacity = odOn ? 0.3 * Math.exp(-OD * 1.6) : 0;
   for (let i = 0; i < 6; i++) parts['sixLed' + i].obj.userData.setOn(0);
   // pumps: PRIME PUMPS jogs each pump in turn (WST runs twice as long); calibration dispenses from pump NEU
-  const active = new Set();
+  const active = new Set(), cal = calPump(k);
   if (fx.pumps === 'jog' && local > 1) active.add(jogPhase(local).i);
-  if (fx.pumps === 'cal' && local > 0.8) active.add(0);
+  if ((fx.pumps === 'cal' || fx.pumps === 'rev') && cal.run) active.add(0);
+  { const ud = parts.calConical.obj.userData; ud.liquidTip.visible = ud.liquid.visible && cal.level > 0.01; ud.liquid.scale.y = Math.max(0.02, (cal.level - 0.06) / 0.94); ud.liquid.visible = ud.liquid.visible && cal.level > 0.06 || false; }
   for (let i = 0; i < 4; i++) {
     const o = parts['pump' + i].obj; if (!o.visible || !active.has(i)) continue;
     o.matrix.elements[12] += Math.sin(performance.now() * 0.09 + i) * 0.22;
   }
   let si = 0;
-  if (fx.pumps === 'cal' && active.has(0)) for (const id of ['calTubeIn', 'calTubeOut']) {
+  // water drawn from the beaker and out of the needle (Testing 6: reversed, back into the beaker)
+  if ((fx.pumps === 'cal' || fx.pumps === 'rev') && active.has(0)) for (const id of ['calTubeIn', 'calTubeOut']) {
     const tube = parts[id]?.obj; if (!tube?.visible) continue; const c = tube.children[0] && tube.userData.curve;
     if (!c) continue;
-    for (let j = 0; j < 5 && si < slugs.length; j++) { const u = (local * 0.18 + j / 5) % 1; slugs[si].position.copy(c.getPointAt(id === 'calTubeIn' ? 1 - u : u)).applyMatrix4(tube.matrix); slugs[si].visible = true; si++; }
+    for (let j = 0; j < 5 && si < slugs.length; j++) { let u = (local * 0.18 + j / 5) % 1; if (cal.rev) u = 1 - u; slugs[si].position.copy(c.getPointAt(id === 'calTubeIn' ? 1 - u : u)).applyMatrix4(tube.matrix); slugs[si].visible = true; si++; }
   }
   for (; si < slugs.length; si++) slugs[si].visible = false;
   // readout + charts (Testing 19-21)
@@ -514,6 +553,7 @@ function adapt(dt) { if (document.hidden || dt > 0.25) { fpsAcc = fpsN = fpsT = 
   if (nd !== dpr) { dpr = nd; S.renderer.setPixelRatio(dpr); S.resize(); } }
 function frame() { frameBody(clock.getDelta()); requestAnimationFrame(frame); }
 function camFor(k) {
+  if (BP?.on) return BP.cam(k);   // Practice: the same views, on a clock that keeps running while the playhead is held
   const s = tl.steps[k]; if (!s.cam2) return cameraAt(tl, t);
   const local = t - s.t0, at = s.dur * 0.55;
   if (local < at) return cameraAt(tl, t);
@@ -534,9 +574,11 @@ function frameBody(rawDt, noRender = false) {
   lastVis = res.vis;
   const local = k === 0 ? clock.elapsedTime : t - s.t0;
   if (wires.some(w => w.userData.spec.route === 'probe' && w.userData.f > 0)) updateProbe(k, res.ev, k === 0);
+  updateCal();
   effects(k, local, dt, res.ev);
   const now = performance.now();
   for (const id in flashes) { const a = (now - flashes[id]) / 1400; if (a > 1) delete flashes[id]; else glow[id] = Math.max(glow[id] || 0, Math.sin(a * Math.PI * 3) * 0.5 + 0.5); }
+  if (BP) for (const [id, g] of BP.glow(now, glow)) glow[id] = Math.max(glow[id] || 0, g);   // Practice: the part to click (and no glow frozen by its held playhead)
   const next = new Set(Object.keys(glow).filter(id => glow[id] > 0.01 && parts[id].obj.visible));
   for (const id of glowing) if (!next.has(id)) setGlow(id, 0);
   for (const id of next) setGlow(id, glow[id]);
@@ -581,6 +623,19 @@ async function shot(name, time, opts = {}) {
 }
 function scan(step = 0.25) { const errs = []; const t0 = t; for (let x = 0; x <= tl.total; x += step) { try { setTime(x); frameBody(step, true); } catch (e) { errs.push([x.toFixed(1), tl.steps[tl.stepAt(x)].id, String(e), e.stack?.split('\n')[1]]); if (errs.length > 5) break; } } setTime(t0); return errs; }
 window.openevo = { scan, shot, capture, timing: { assembly: T1 - T0, wires: T2 - T1, total: performance.now() - T0 }, S, parts, tl, wires, setTime: x => setTime(x), goStep, frameBody, get t() { return t; } };
+
+// ------------------------------------------------------------------ Practice tab (js/practice.js): it reads the timeline and drives the playhead through these
+import('./practice.js').then(m => {
+  BP = m.createPractice({ S, tl, parts, wires, canvas, tip, partLabel, wireTitle, chapterOf, stepNo, firstSentence, flash,
+    renderCard: k => { renderCard(k); return stepCard.innerHTML; },
+    get t() { return t; }, get playing() { return playing; }, get userCam() { return userCam; },
+    seek: x => { setTime(x); playing = false; stopAt = null; syncPlay(); },
+    play: until => { playing = true; stopAt = until; syncPlay(); },
+    pause: () => { playing = false; stopAt = null; syncPlay(); },
+    camTo: (pos, tgt, ms, user) => { camTween = { p0: S.camera.position.clone(), t0: S.controls.target.clone(), p1: pos.clone(), t1: tgt.clone(), s: performance.now(), d: ms }; userCam = user; },
+    camFree: () => { userCam = false; camTween = null; } });
+  window.openevo.practice = BP;
+}).catch(e => { console.error('Practice could not start:', e); const r = $('#bpRoot'); if (r) r.textContent = 'Practice could not start in this browser.'; });
 
 // ------------------------------------------------------------------ print bed layout ("3D Printed Modules")
 function buildPrintBed(parts) {

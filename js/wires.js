@@ -58,11 +58,15 @@ export function wireSpecs() {
   add('thRed', 'red', ['thermHeater', '+'], ['bus5V', 'p3'], 'female-male', 'towerD', [['h86', 1]], { cm: 20 });
   add('thBlack', 'black', ['thermHeater', '-'], ['busGND', 'p3'], 'female-male', 'towerD', [['h86', 1]], { cm: 20 });
 
-  // steps 29-30 / 69: pumps; + (unmarked) to the outer terminal, - (marked) to the shared ground
-  const term = [['M1a', 'GND12'], ['M2b', 'GND12'], ['M3a', 'GND34'], ['M4b', 'GND34']];
+  // steps 29-30 / 69: pumps, as the step 69 photo shows them: each motor across its own pair of screw terminals, + (unmarked)
+  // in the outer hole and - (marked) in the inner hole, with the GND hole between the pairs empty (the stand-alone firmware runs every
+  // pump both FORWARD and BACKWARD, which needs its own pair). The four braids arch over the motherboard at slightly different
+  // heights (arch: [dx, dy]), so they don't pass through each other.
+  const term = [['M1a', 'M1b'], ['M2b', 'M2a'], ['M3a', 'M3b'], ['M4b', 'M4a']];
+  const arch = [[0, 5], [0, -4], [4, 10], [0, 16]];
   for (let i = 0; i < 4; i++) {
-    add(`pump${i}P`, 'orange', ['pump' + i, '+'], ['shield', term[i][0]], 'solder-screw', 'arc', [['h29', 0.12], ['h69', 1]], { pair: 'pump' + i, phase: 0, cm: 20, lift: 26, shrink: 'a', twistAt: 'h30' });
-    add(`pump${i}N`, 'orange', ['pump' + i, '-'], ['shield', term[i][1]], 'solder-screw', 'arc', [['h29', 0.12], ['h69', 1]], { pair: 'pump' + i, phase: Math.PI, cm: 20, lift: 26, mark: true, markAt: 'h30', shrink: 'a', twistAt: 'h30' });
+    add(`pump${i}P`, 'orange', ['pump' + i, '+'], ['shield', term[i][0]], 'solder-screw', 'arc', [['h29', 0.12], ['h69', 1]], { pair: 'pump' + i, phase: 0, cm: 20, lift: 26, shrink: 'a', twistAt: 'h30', arch: arch[i] });
+    add(`pump${i}N`, 'orange', ['pump' + i, '-'], ['shield', term[i][1]], 'solder-screw', 'arc', [['h29', 0.12], ['h69', 1]], { pair: 'pump' + i, phase: Math.PI, cm: 20, lift: 26, mark: true, markAt: 'h30', shrink: 'a', twistAt: 'h30', arch: arch[i] });
   }
 
   // steps 31-40: power wiring (soldered)
@@ -292,6 +296,13 @@ export function buildWires(parts, root, ctx = {}) {
     }
     return new THREE.CatmullRomCurve3(tp, false, 'centripetal', 0.5);
   }
+  // a twisted pair whose arch over the motherboard is raised (dy) and shifted (dx) above y 56-74
+  const sstep = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  function twisted(w) {
+    const c = curveFor(w); if (!w.arch) return c;
+    const [dx, dy] = w.arch;
+    return new THREE.CatmullRomCurve3(c.getPoints(240).map(p => { const k = sstep(56, 74, p.y); return p.clone().setY(p.y + dy * k).setX(p.x + dx * k); }), false, 'centripetal', 0.5);
+  }
 
   const housing = new THREE.BoxGeometry(2.6, 2.6, 13); housing.translate(0, 0, 6.5);
   const shrink = new THREE.CylinderGeometry(1.35, 1.35, 13, 10); shrink.rotateX(Math.PI / 2); shrink.translate(0, 0, 6.5);
@@ -354,11 +365,11 @@ export function buildWires(parts, root, ctx = {}) {
       }
     };
     ud.setMark = on => { if (on !== ud.markOn) { ud.markOn = on; ud.setGrow(ud.f, true); } };
-    ud.setTwist = on => { if (on !== ud.tw && grp) { ud.tw = on; ud.rebuild(on ? curveFor(w) : straightCurve(w)); } };
+    ud.setTwist = on => { if (on !== ud.tw && grp) { ud.tw = on; ud.rebuild(on ? twisted(w) : straightCurve(w)); } };
     g.traverse(o => o.userData.partId = 'wire:' + w.id);
     root.add(g); out.push(g); byId[w.id] = g;
   }
-  for (const g of out) { const sp = g.userData.spec; g.userData.rebuild(sp.twistAt ? straightCurve(sp) : curveFor(sp)); g.userData.setGrow(0, true); }
+  for (const g of out) { const sp = g.userData.spec; g.userData.rebuild(sp.twistAt ? straightCurve(sp) : twisted(sp)); g.userData.setGrow(0, true); }
 
   // the thermistor needle cable is re-laid whenever the needle moves (testing steps)
   const probeIds = specs.filter(w => w.route === 'probe').map(w => w.id);
@@ -370,7 +381,7 @@ export function buildWires(parts, root, ctx = {}) {
     const w = specs.find(x => x.id === id); const P = pinInfo(parts, w.b[0], w.b[1]);
     probeLocal[id] = { p: P.p.clone().applyMatrix4(needleInv), d: P.d.clone().transformDirection(needleInv), b0: START[w.ends.split('-')[1]], b1: leadLen(w, 'b') };
   }
-  out.retargetProbe = (needleW, robotInv) => {
+  out.retargetProbe = (needleW, robotInv, avoid) => {
     if (!probeIds.length) return;
     for (const id of probeIds) {
       const L = probeLocal[id];
@@ -383,7 +394,49 @@ export function buildWires(parts, root, ctx = {}) {
       m2.y = Math.max(6, Math.min(h.y, b1.y) + (Math.max(h.y, b1.y) - Math.min(h.y, b1.y)) * 0.25 - sag * 0.8);
       paths[id] = [...head, m1, m2, b1, b0];
     }
+    if (avoid?.length) clearProbe(avoid);
     for (const id of probeIds) byId[id].userData.rebuild(curveFor(specs.find(x => x.id === id)), (() => { const L = probeLocal[id]; return { p: L.p.clone().applyMatrix4(needleW).applyMatrix4(robotInv), d: L.d.clone().transformDirection(needleW).transformDirection(robotInv) }; })());
   };
+  // the cable's free part, pushed clear of the given curves (the braided pump wires and the pumps' tube segments): wherever it
+  // comes closer than its own radius + theirs (r, default a wire's) + 0.8mm, a push away from that point (and a little up),
+  // smoothed along the cable so it bends gently
+  const avoidPts = new WeakMap();
+  function clearProbe(avoid) {
+    const N = 120, n = probeIds.length, OWN = 2.15 + 1.3;
+    const dense = probeIds.map(id => new THREE.CatmullRomCurve3(paths[id], false, 'centripetal', 0.5).getSpacedPoints(N));
+    const centre = dense[0].map((_, i) => dense.reduce((c, d) => c.add(d[i]), V(0, 0, 0)).multiplyScalar(1 / n));
+    const maxR = Math.max(...avoid.map(o => o.r ?? 0.85));
+    const box = new THREE.Box3().setFromPoints(centre).expandByScalar(OWN + maxR + 2), obs = [], clr = [];
+    for (const o of avoid) { const c = o.curve || o, r = o.r ?? 0.85; let pts = avoidPts.get(c); if (!pts) avoidPts.set(c, pts = c.getSpacedPoints(Math.ceil(c.getLength() / 1.2))); for (const q of pts) if (box.containsPoint(q)) { obs.push(q); clr.push(OWN + r); } }
+    if (!obs.length) return;
+    let len = 0; for (let i = 1; i <= N; i++) len += centre[i].distanceTo(centre[i - 1]);
+    const head = probeHead[probeIds[0]]; let hl = 0; for (let i = 1; i < head.length; i++) hl += head[i].distanceTo(head[i - 1]);
+    const i0 = Math.min(N - 12, Math.ceil(hl / len * N) + 1), i1 = N - 4;
+    const ss = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const taper = i => ss(i0, i0 + 5, i) * ss(i1, i1 - 6, i);
+    const D = centre.map(() => V(0, 0, 0));
+    for (let it = 0; it < 14; it++) {
+      const push = centre.map(() => V(0, 0, 0)); let any = false;
+      for (let i = i0; i <= i1; i++) {
+        const q = centre[i].clone().add(D[i]); let worst = 0, bo = null, bd = 0;
+        for (let j = 0; j < obs.length; j++) { const d = q.distanceTo(obs[j]), viol = clr[j] - d; if (viol > worst) { worst = viol; bo = obs[j]; bd = d; } }
+        if (!bo) continue;
+        const dir = bd > 1e-3 ? q.clone().sub(bo).normalize() : V(0, 1, 0); dir.y += 0.35; dir.normalize();
+        push[i].addScaledVector(dir, worst + 0.3); any = true;
+      }
+      if (!any) break;
+      for (let i = i0; i <= i1; i++) {
+        const acc = V(0, 0, 0); let w = 0;
+        for (let j = Math.max(i0, i - 7); j <= Math.min(i1, i + 7); j++) { const k = Math.exp(-((i - j) ** 2) / 12); acc.addScaledVector(push[j], k); w += k; }
+        D[i].addScaledVector(acc, 2.2 / w).clampLength(0, 40);
+      }
+      D[i0].set(0, 0, 0); D[i1].set(0, 0, 0);
+    }
+    for (let i = 0; i <= N; i++) D[i].multiplyScalar(taper(i));
+    probeIds.forEach((id, k) => {
+      const P = paths[id], hd = probeHead[id];
+      paths[id] = [...hd, ...dense[k].slice(i0 + 1, i1).map((q, j) => q.add(D[i0 + 1 + j])), P[P.length - 2], P[P.length - 1]];
+    });
+  }
   return out;
 }

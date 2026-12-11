@@ -1,0 +1,124 @@
+/* OpenEvo V1.1 interface dialogs (iface_dialogs.js): Configure OpenEvo, Manual Pump Control, Cycle Program Editor,
+   Load CSV File, the experiment-selection overlay, and the generic file picker that stands in for the OS one.
+   Scoped under .pm-if (the interface root). The NiceGUI/Quasar basics (q-card, q-btn, q-field, text-*, q-m*-*) come
+   from ui.js + iface.css; this file adds only what those dialogs need on top. Values follow Quasar defaults and the
+   Interface Manual screenshots (pp. 10-14, 20, 22). */
+
+/* Quasar's q-my-* helpers do apply to a QSeparator (the gaps in MANUAL 10-C/12-A measure 8 + 16 + 8 px around each
+   separator); the kit's `.q-separator { margin: 0 }` comes later in iface.css and would cancel them. */
+.pm-if .pmd .q-separator.q-my-sm { margin-top: 8px; margin-bottom: 8px; }
+.pm-if .pmd .q-separator.q-my-md { margin-top: 16px; margin-bottom: 16px; }
+/* Same for Quasar gutters: the child margins must win over the kit's `.q-field { margin: 0 }` / `.q-btn { margin: 0 }`
+   (MANUAL 11-A: "Pump 1" lines up with the "Pump Speeds (RPM)" heading; fields 120 px + 8 px gutter + 16 px gap apart). */
+.pm-if .pmd .q-gutter-xs > * { margin-left: 4px; margin-top: 4px; }
+.pm-if .pmd .q-gutter-sm > * { margin-left: 8px; margin-top: 8px; }
+/* A gutter row nested in a gutter column keeps its own negative margin, as in Quasar's CSS order (sm after xs):
+   the LED cards sit 4 px left of their heading in MANUAL 12-A and 16 px apart vertically. */
+.pm-if .pmd .q-gutter-xs > .q-gutter-sm { margin-left: -8px; margin-top: -8px; }
+
+/* q-mt-* on a QBtn ("➕ Add Step" q-mt-sm, "OK - I Understand" q-mt-md) must beat the kit's `.q-btn { margin: 0 }`. */
+.pm-if .pmd .q-btn.q-mt-sm { margin-top: 8px; }
+.pm-if .pmd .q-btn.q-mt-md { margin-top: 16px; }
+/* A dialog card scrolls when it is taller than the page (Configure, a long Cycle Program). Its children keep their
+   content height, as NiceGUI elements do; without this the kit's overflow:hidden buttons get squeezed by the flex column. */
+.pm-if .q-dialog__card.pmd > * { flex-shrink: 0; }
+
+/* QBtn `dense` (Quasar: padding .285em, min-height 2em). Font size comes from the kit's `size` option. */
+.pm-if .pmd .pmd-btn-dense { padding: .285em; min-height: 2em; }
+.pm-if .pmd .pmd-btn-dense .q-btn__label { line-height: 1.715em; }
+
+/* Configure OpenEvo: the 💡 next to "LED Intensity Calibration (mW/cm²)" */
+.pm-if .pmd .pmd-bulb { cursor: default; user-select: none; }
+/* Its QTooltip: Quasar's .q-tooltip box (kit), but wrapping and placed by attachTip() so it stays inside the page */
+.pm-if .q-tooltip.pmd-tip { transform: none; white-space: normal; box-sizing: border-box; overflow-wrap: break-word; }
+
+/* Cycle Program Editor: LED % field with suffix="%" (Quasar q-field__suffix) */
+.pm-if .pmd .pmd-suffix { flex: 0 0 auto; padding-left: 4px; color: rgba(0,0,0,.54); font-size: 14px; line-height: 24px; white-space: nowrap; }
+.pm-if .pmd .pmd-has-suffix .q-field__native { flex: 1 1 auto; }
+
+/* Quasar palette colour the R² line uses for "Fair fit" (PY L4211 color = 'orange'); the kit defines the other
+   R² colours (green, blue, red, grey) but not this one, so a Fair fit would otherwise draw black. */
+.pm-if .pmd .text-orange { color: #ff9800 !important; }
+
+/* Configure OpenEvo: the four "Point n: ..." headers stay on one line, as in MANUAL 10-C. Without Roboto the
+   fallback font is a few px wider and "Point 3: Mid-High OD" would wrap inside its 130 px column. */
+.pm-if .pmd .pmd-pthead { white-space: nowrap; }
+
+/* Verification error dialog: centred 80 px Material "error" icon. The card is only `items-center` (PY L4590): each
+   label box is centred, but the text inside a wrapped label stays left-aligned (no text-center class in PY). */
+.pm-if .pmd .pmd-icon-wrap { display: flex; justify-content: center; line-height: 0; }
+
+/* Load CSV File: Quasar QUploader (label header + "+" add button + file list), as screenshot 22-B shows it */
+.pm-if .pmd .pmd-uploader { position: relative; display: flex; flex-direction: column; background: #fff; border-radius: 4px; max-height: 320px;
+  box-shadow: 0 1px 5px rgba(0,0,0,.2), 0 2px 2px rgba(0,0,0,.14), 0 3px 1px -2px rgba(0,0,0,.12); overflow: hidden; }
+.pm-if .pmd .pmd-uploader-head { display: flex; align-items: center; gap: 8px; padding: 8px; background: #5898d4; color: #fff;
+  border-top-left-radius: inherit; border-top-right-radius: inherit; }
+.pm-if .pmd .pmd-uploader-txt { flex: 1 1 auto; min-width: 0; }
+.pm-if .pmd .pmd-uploader-title { font-size: 14px; font-weight: 700; line-height: 18px; word-break: break-word; }
+.pm-if .pmd .pmd-uploader-sub { font-size: 12px; line-height: 18px; }
+.pm-if .pmd .pmd-uploader-add { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; padding: 0; }
+.pm-if .pmd .pmd-uploader-add:hover { background: rgba(255,255,255,.15); }
+.pm-if .pmd .pmd-uploader-list { position: relative; padding: 8px; min-height: 60px; flex: 1 1 auto; overflow: auto; }
+.pm-if .pmd .pmd-uploader-item { border-radius: 4px; padding: 8px; background: rgba(0,0,0,.03); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.pm-if .pmd .pmd-uploader-name { font-size: 14px; font-weight: 500; color: rgba(0,0,0,.87); word-break: break-all; }
+.pm-if .pmd .pmd-uploader-meta { font-size: 12px; color: rgba(0,0,0,.6); }
+
+/* Cycle editor Save: the page cannot be used while the Python code runs its blocking time.sleep() calls */
+.pm-if .pmd-freeze { position: absolute; inset: 0; z-index: 99990; background: transparent; cursor: default; }
+
+/* Load CSV: the experiment-selection overlay. Inline styles copied from the source's JavaScript (PY L5690-5735,
+   L5891-5922). In the real app it is position: fixed over the browser window; here it covers the page area. */
+.pm-if .pmd-exp-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); z-index: 99999; display: flex; justify-content: center; align-items: center; }
+.pm-if .pmd-exp-content { background: white; padding: 20px; border-radius: 8px; max-width: 95%; width: 1400px; max-height: 80%; overflow-y: auto;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3); color: #000; }
+.pm-if .pmd-exp-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+/* Quasar's global h2 typography applies to the overlay's <h2> (inline style only sets margin: 0) */
+.pm-if .pmd-exp-h2 { margin: 0; font-size: 3.75rem; font-weight: 300; line-height: 3.75rem; letter-spacing: -.00833em; }
+.pm-if .pmd-exp-close { padding: 8px 16px; background: #f44336; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; font-family: inherit; }
+.pm-if .pmd-exp-intro { margin: 0 0 16px; }
+.pm-if .pmd-exp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 15px; }
+.pm-if .pmd-exp-bottom { margin-top: 20px; text-align: right; }
+.pm-if .pmd-exp-close2 { padding: 10px 20px; background: #f44336; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-family: inherit; }
+.pm-if .pmd-exp-card { border: 2px solid #ddd; padding: 15px; border-radius: 8px; background: #f9f9f9; cursor: pointer; transition: all 0.2s; }
+.pm-if .pmd-exp-card:hover { border-color: #2196F3; background-color: #e3f2fd; }
+.pm-if .pmd-exp-inner { text-align: center; }
+.pm-if .pmd-exp-title { font-size: 18px; font-weight: bold; margin-bottom: 8px; }
+.pm-if .pmd-exp-line { font-size: 14px; color: #666; margin-bottom: 4px; }
+.pm-if .pmd-exp-dur { font-size: 14px; color: #999; margin-bottom: 8px; }
+.pm-if .pmd-exp-est { font-size: 10px; }
+.pm-if .pmd-exp-cols { font-size: 12px; color: green; margin-bottom: 10px; }
+.pm-if .pmd-exp-open { padding: 8px 16px; background: #2196F3; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; width: 100%; font-family: inherit; }
+
+/* Practice-only notes and badges: visibly not part of the OpenEvo interface */
+.pm-if .pmd-practice-note { margin-top: 14px; padding: 8px 12px; border: 1px dashed #9333ea; border-radius: 6px; background: #faf5ff; color: #581c87;
+  font: 500 12px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.pm-if .pmd-sim-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 10px; border: 1px dashed #9333ea; background: #faf5ff;
+  color: #6b21a8; font: 600 10px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+
+/* A generic "Open" window standing in for the operating system's file picker (accept=".csv"). Not part of the
+   interface; drawn neutrally and marked SIMULATED. */
+.pm-if .pmd-chooser-back { position: absolute; inset: 0; z-index: 100000; background: rgba(0,0,0,.12); display: flex; align-items: center; justify-content: center; }
+.pm-if .pmd-chooser { width: 560px; max-width: calc(100% - 32px); background: #fafafa; border: 1px solid #c8c8c8; border-radius: 8px; overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0,0,0,.3); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f1f1f; animation: pm-if-pop .16s ease-out; }
+.pm-if .pmd-chooser-bar { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: #ececec; border-bottom: 1px solid #d6d6d6; }
+.pm-if .pmd-chooser-title { font-weight: 600; font-size: 13px; }
+.pm-if .pmd-chooser-body { padding: 12px 14px 4px; }
+.pm-if .pmd-chooser-list { background: #fff; border: 1px solid #d0d0d0; border-radius: 4px; height: 210px; overflow: auto; }
+.pm-if .pmd-chooser-item { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: 6px 10px; cursor: default; border-bottom: 1px solid #f0f0f0; }
+.pm-if .pmd-chooser-item:hover { background: #eef4fc; }
+.pm-if .pmd-chooser-item.sel { background: #cfe3fa; }
+.pm-if .pmd-chooser-fname { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-if .pmd-chooser-where { color: #666; font-size: 12px; white-space: nowrap; }
+.pm-if .pmd-chooser-size { color: #666; font-size: 12px; min-width: 56px; text-align: right; white-space: nowrap; }
+.pm-if .pmd-chooser-empty { padding: 18px 12px; color: #777; text-align: center; }
+.pm-if .pmd-chooser-note { margin: 8px 0 4px; color: #6b21a8; font-size: 11px; }
+.pm-if .pmd-chooser-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px 14px; }
+.pm-if .pmd-chooser-name { flex: 1 1 auto; min-width: 0; height: 28px; line-height: 26px; padding: 0 8px; background: #fff; border: 1px solid #c8c8c8; border-radius: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1f1f1f; }
+.pm-if .pmd-chooser-btn { min-width: 80px; height: 28px; padding: 0 14px; border: 1px solid #b9b9b9; border-radius: 4px; background: #fff; color: #1f1f1f;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
+.pm-if .pmd-chooser-btn:hover { background: #f2f2f2; }
+.pm-if .pmd-chooser-open { background: #1a5fd0; border-color: #1a5fd0; color: #fff; }
+.pm-if .pmd-chooser-open:hover { background: #164fb0; }
+.pm-if .pmd-chooser-open:disabled { background: #9fb8e6; border-color: #9fb8e6; cursor: default; }

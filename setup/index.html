@@ -47,7 +47,8 @@
   <aside id="panel" aria-label="Setup guide">
     <button class="sheet-handle" aria-label="Expand or collapse the guide"><span></span></button>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="steps" class="active">Setting Up</button>
+      <button role="tab" data-tab="steps" class="active">Watch</button>
+      <button role="tab" data-tab="practice">Practice</button>
       <button role="tab" data-tab="about">About</button>
     </nav>
     <section class="tab active" data-tab="steps">
@@ -55,10 +56,17 @@
       <div class="list-head">Contents</div>
       <ol id="stepList" class="step-list"></ol>
     </section>
+    <section class="tab" data-tab="practice">
+      <article id="ppCard" class="card pp-card"></article>
+      <div class="list-head">Steps</div>
+      <ol id="ppList" class="step-list"></ol>
+    </section>
     <section class="tab" data-tab="about">
       <div class="about">
         <h2>Setting up a new OpenEvo</h2>
         <p>This page starts from a machine that is fully built (the last step of the <a href="../">3D Assembly Manual</a>) and walks through what the V1.1 release documents and the Assembly Manual’s “Function Testing and Initializing” chapter say to do before the first experiment: installing the software, uploading the firmware, connecting, calibrating, building and sterilizing the reactor vial, inoculating it and starting the run.</p>
+        <h3>Watch and Practice</h3>
+        <p><b>Watch</b> plays every step with a pair of hands. <b>Practice</b> lets you do the same steps yourself: the animation only moves on when you click the right thing in the 3D scene, and the laptop is a working simulation you click through, from installing Python to starting a run. The simulated laptop runs a copy of the V1.1 interface and the V1 firmware rebuilt from their source code, so its buttons, dialogs, messages and the LCD behave like the real ones. Readings on it (IR, OD, temperatures) are simulated, not measured, and the operating system, installer and Arduino IDE screens are generic stand-ins for the ones in the Interface Manual's screenshots. <b>Guided</b> highlights what to click; <b>Test me</b> does not until you ask for a hint.</p>
         <h3>How to read it</h3>
         <ul>
           <li><b>Blue-edged boxes</b> quote the official documents word for word, with the document and page or step named on top.</li>

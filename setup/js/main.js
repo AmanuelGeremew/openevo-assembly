@@ -12,6 +12,7 @@ import * as PR from './props.js';
 import { buildHand, poseOf, poseInfo, gripLocal, lerpPose } from './hands.js';
 import { Director, ease } from './engine.js';
 import { makeSteps, CHAPTERS, VIEWS, IMAGES } from './steps.js';
+import { createPractice } from './practice/practice.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const QS = new URLSearchParams(location.search);
@@ -240,7 +241,10 @@ function updateUsb(W) {
 let t = 0, playing = false, speed = 1, stopAt = null, stopCb = null, lastStep = -1, userCam = false, orbitAng = 0, camTween = null;
 let mode = 'watch', practice = null;      // 'watch' plays the timeline; 'practice' gates it on the learner's actions (practice.js)
 const tools = { labels: true, xray: false, wires: true, rotate: false, hands: true };
-S.controls.addEventListener('start', () => { userCam = true; camTween = null; });
+// In Practice a click is how the learner acts, so only a real drag or a zoom takes the camera over (see the canvas listeners)
+let ctlPending = false;
+S.controls.addEventListener('start', () => { if (mode === 'practice') { ctlPending = true; return; } userCam = true; camTween = null; });
+S.controls.addEventListener('end', () => { ctlPending = false; });
 const stepCard = $('#stepCard'), stepList = $('#stepList'), track = $('#tlTrack'), fill = $('#tlFill'), timeline = $('#timeline'), tlHover = $('#tlHover');
 const KIND_COL = { printed: '#334155', electronic: '#2563eb', hardware: '#94a3b8', consumable: '#d97706', labware: '#0d9488', material: '#d97706', tool: '#dc2626' };
 const paras = text => esc(text).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
@@ -355,7 +359,8 @@ function pick(e) {
   for (const h of ray.intersectObject(root, true)) {
     let vis = true; for (let q = h.object; q; q = q.parent) if (!q.visible) { vis = false; break; }
     if (!vis) continue;
-    const id = h.object.userData.partId; if (id && parts[id]?.kind !== 'hand' && !String(id).startsWith('wire:')) return id;
+    let id = null; for (let q = h.object; q && !id; q = q.parent) id = q.userData.partId;   // merged meshes carry no id: their part group does
+    if (id && parts[id]?.kind !== 'hand' && !String(id).startsWith('wire:')) return id;
     if (id && String(id).startsWith('wire:')) return id;
   }
   return null;
@@ -376,6 +381,8 @@ canvas.addEventListener('pointerup', e => {
   const d = downAt; downAt = null; if (!d || mode !== 'practice') return;
   if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7 && performance.now() - d.t < 700) practice.click(e);
 });
+canvas.addEventListener('pointermove', e => { if (ctlPending && downAt && e.buttons && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) >= 7) { userCam = true; camTween = null; ctlPending = false; } });
+canvas.addEventListener('wheel', () => { if (mode === 'practice') { userCam = true; camTween = null; } }, { passive: true });
 
 // labels: per step, [{ id | p: [x,y,z], text }]
 const labelsEl = $('#labels'); const labelPool = [];
@@ -426,7 +433,7 @@ const _inv = new THREE.Matrix4();
 function frameBody(rawDt, noRender = false) {
   const dt = Math.min(0.05, rawDt);
   if (playing) {
-    t += dt * speed;
+    t += dt * (mode === 'practice' ? 1 : speed);
     if (stopAt != null && t >= stopAt) { t = stopAt; playing = false; stopAt = null; syncPlay(); const cb = stopCb; stopCb = null; cb?.(); }
     if (t >= tl.total) { t = tl.total; playing = false; syncPlay(); }
   }
@@ -443,31 +450,32 @@ function frameBody(rawDt, noRender = false) {
   }
   // hands: finger pose, forearm toward the person
   for (const side of ['R', 'L']) {
-    const o = parts['hand' + side].obj; if (!tools.hands) { o.visible = false; continue; }
+    const o = parts['hand' + side].obj; if (!tools.hands || (mode === 'practice' && practice?.hideHands())) { o.visible = false; continue; }
     if (!o.visible) continue;
     o.userData.setPose(poseAt(side, t));
     const who = D.value('who' + side, t) || s.person || 'front';
     _inv.copy(o.matrix).invert(); o.userData.aimArm(elbow(who, side).applyMatrix4(_inv));
   }
   // running pumps shake on their mounts; the stir bar spins while stirring
-  const run = D.value('pumpRun', t);
+  const pv = name => { const v = D.value(name, t); return mode === 'practice' && practice ? practice.channel(name, v, t) : v; };
+  const run = pv('pumpRun');
   if (run != null && run >= 0) { const o = parts['pump' + run].obj; o.matrix.elements[12] += Math.sin(performance.now() * 0.09) * 0.25; o.matrixWorldNeedsUpdate = true; moving = true; }
-  if (D.value('stir', t)) { const o = parts.stirBar.obj; const r = new THREE.Matrix4().makeRotationY(t * 9); const c = V(0, 0, 0).setFromMatrixPosition(o.matrix); o.matrix.multiply(r); o.matrixWorldNeedsUpdate = true; moving = true; }
+  if (pv('stir')) { const o = parts.stirBar.obj; const r = new THREE.Matrix4().makeRotationY(t * 9); const c = V(0, 0, 0).setFromMatrixPosition(o.matrix); o.matrix.multiply(r); o.matrixWorldNeedsUpdate = true; moving = true; }
   // the vial's liquid: water or media, filled to a fraction
   const vl = D.value('vialLiquid', t) || 'water', vf = D.value('vialFill', t) ?? 0;
   vialMat.color.copy(vl === 'media' ? MEDIA_COL : WATER_COL); vialMat.opacity = vl === 'media' ? 0.55 + 0.25 * (D.value('turbid', t) || 0) : 0.32;
   if (parts.media.obj.visible) { const f = Math.max(0.001, vf); parts.media.obj.matrix.multiply(new THREE.Matrix4().makeTranslation(0, -23 * (1 - f), 0)).multiply(new THREE.Matrix4().makeScale(1, f, 1)); if (vf < 0.002) parts.media.obj.visible = false; }
   // other liquids (calibration conical tube etc.): channel 'lvl:<id>' scales the part's liquid
-  for (const id of ['calConical']) { const w = parts[id]?.obj.userData.liquid; if (w) { const f = D.value('lvl:' + id, t) ?? 0; w.visible = f > 0.01 && parts[id].obj.visible; w.scale.y = Math.max(0.01, f); } }
+  for (const id of ['calConical']) { const w = parts[id]?.obj.userData.liquid; if (w) { const f = pv('lvl:' + id) ?? 0; w.visible = f > 0.01 && parts[id].obj.visible; w.scale.y = Math.max(0.01, f); } }
   // water moving through the calibration tubes while the pump runs
-  let si = 0; const flow = D.value('flow', t);
+  let si = 0; const flow = pv('flow');
   if (flow) for (const id of flow.split(',')) { const tube = parts[id]?.obj; if (!tube || !tube.visible) continue; const c = tube.userData.curve, dir = id === 'calTubeIn' ? -1 : 1;
     for (let j = 0; j < 5 && si < slugs.length; j++) { const uu = ((t * 0.22 + j / 5) % 1), u2 = dir < 0 ? 1 - uu : uu; slugs[si].position.copy(c.getPointAt(u2)).applyMatrix4(tube.matrixWorld); slugs[si].visible = true; si++; } }
   for (; si < slugs.length; si++) slugs[si].visible = false;
   // the calibration needle tube's shape follows the needle's position ('calShape' channel picks the prepared shape)
   const cs = D.value('calShape', t); if (cs && cs !== lastCalShape) { lastCalShape = cs; const g = parts.calTubeOut.obj; setCalShape(g, g.userData.rig.curves[cs]); moving = true; }
   // power LED / LCD / laptop / autoclave display
-  setLcd(D.value('lcd', t) || null);
+  setLcd(pv('lcd') || null);
   if (mode === 'practice') { if (lastScreen !== '#live') { lastScreen = '#live'; laptop.setScreen(null); } } else setScreen(D.value('screen', t) || null);
   P.autoclave.userData.setDisplay(D.value('acDisplay', t) || '');
   { const c = P.mediaBottle.children[2]; if (c) c.visible = !D.value('mediaOpen', t); }   // the media bottle's cap, off while pouring
@@ -480,7 +488,7 @@ function frameBody(rawDt, noRender = false) {
   // camera
   const now = performance.now();
   if (camTween) { const u = clamp((now - camTween.s) / camTween.d, 0, 1), e = u * u * (3 - 2 * u); S.camera.position.lerpVectors(camTween.p0, camTween.p1, e); S.controls.target.lerpVectors(camTween.t0, camTween.t1, e); if (u >= 1) camTween = null; }
-  else if (!userCam) { const cam = camFor(k, local); if (tools.rotate) orbitAng += dt * 0.12; else orbitAng *= 0.96; const off = cam.pos.clone().sub(cam.tgt).applyAxisAngle(UP, orbitAng); S.camera.position.copy(cam.tgt).add(off); S.controls.target.copy(cam.tgt); }
+  else if (!userCam) { const cam = mode === 'practice' && practice?.active ? practice.camera(k, local, camFor) : camFor(k, local); if (tools.rotate) orbitAng += dt * 0.12; else orbitAng *= 0.96; const off = cam.pos.clone().sub(cam.tgt).applyAxisAngle(UP, orbitAng); S.camera.position.copy(cam.tgt).add(off); S.controls.target.copy(cam.tgt); }
   else if (tools.rotate) { const off = S.camera.position.clone().sub(S.controls.target).applyAxisAngle(UP, dt * 0.12); S.camera.position.copy(S.controls.target).add(off); }
   S.controls.update();
   // the key light (and its shadow) follows the place being looked at
@@ -496,6 +504,14 @@ let lastCalShape = null;
 function frame() { frameBody(clock.getDelta()); requestAnimationFrame(frame); }
 
 buildStepList(); buildTimeline();
+// Practice tab (practice/practice.js): reuses this timeline, gated on the learner's actions; loads its modules on first use
+practice = createPractice({
+  THREE, S, root, parts, P, D, tl, wires, imgs, IMAGES, IMG_BASE, chapterOf, esc, docsHtml, openLightbox, $, store, canvas, pick,
+  get t() { return t; }, setTime: x => setTime(x),
+  play(to, cb) { playing = true; stopAt = to; stopCb = cb || null; syncPlay(); },
+  hold() { playing = false; stopAt = null; stopCb = null; syncPlay(); },
+  setUserCam(v) { userCam = !!v; camTween = null; },
+});
 { const k = Math.max(0, tl.steps.findIndex(s => s.id === (location.hash || '').slice(1))); setTime(tl.steps[k].t0 + 0.001); }
 window.addEventListener('hashchange', () => { if (mode === 'practice') return; const k = tl.steps.findIndex(s => s.id === location.hash.slice(1)); if (k >= 0 && k !== tl.stepAt(t)) goStep(k, false); });
 ldFill.style.width = '100%';
